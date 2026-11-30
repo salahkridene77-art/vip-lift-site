@@ -4,6 +4,9 @@
 RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.vip-lift\.com$ [NC]
 RewriteRule ^(.*)$ https://vip-lift.com/$1 [R=301,L]
+# Anciennes pages WordPress remplacées par les sections de la nouvelle page d'accueil
+RewriteRule ^nos-services/?$ https://vip-lift.com/#offres [R=301,NE,L]
+RewriteRule ^nosrealisations/?$ https://vip-lift.com/#realisations [R=301,NE,L]
 </IfModule>
 # La nouvelle page devient l'accueil ; WordPress continue de servir les autres pages
 DirectoryIndex index.html index.php
