@@ -128,6 +128,16 @@ if ($mode === 'diag2') {
     vl_out($out);
 }
 
+if ($mode === 'diag5') {
+    $data = json_decode((string) get_post_meta(6782, '_elementor_data', true), true);
+    $r = [];
+    foreach ((array) $data as $i => $sec) {
+        $j = wp_json_encode($sec, JSON_UNESCAPED_UNICODE);
+        $s = $sec['settings'] ?? [];
+        $r[] = "bloc $i : " . (strpos($j, 'What Our Clients') !== false ? 'AVIS CLIENTS ' : '') . 'masqué ordi=' . ($s['hide_desktop'] ?? '-') . ' tablette=' . ($s['hide_tablet'] ?? '-') . ' mobile=' . ($s['hide_mobile'] ?? '-') . ' | ' . mb_substr(wp_strip_all_tags(preg_replace('/"(id|url|_?[a-z_]*image[a-z_]*)":"[^"]*"/', '', $j)), 0, 0);
+    }
+    $out['blocs'] = $r; unset($out['pages']); vl_out($out);
+}
 // ---------- Lot 4 : inventaire des services (lecture seule) ----------
 function vl_resume($els, $prof, &$lignes) {
     foreach ((array) $els as $e) {
