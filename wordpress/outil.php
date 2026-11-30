@@ -128,6 +128,32 @@ if ($mode === 'diag2') {
     vl_out($out);
 }
 
+// ---------- Lot 3 : archives auteur et taxonomies du portfolio hors de Google ----------
+if ($mode === 'appliquer3' || $mode === 'restaurer3') {
+    $racine = dirname(rtrim(ABSPATH, '/'));
+    if ($mode === 'restaurer3') {
+        $f = glob($racine . '/vl-sauvegarde-lot3-*.json'); sort($f);
+        $S = $f ? json_decode(file_get_contents(end($f)), true) : null;
+        if (!$S) { $out['erreur'] = 'aucune sauvegarde du lot 3'; vl_out($out); }
+        update_option('wpseo_titles', $S['wpseo_titles']);
+        $out['restaure'] = basename(end($f)); vl_out($out);
+    }
+    $titres = get_option('wpseo_titles', []);
+    $c = $racine . '/vl-sauvegarde-lot3-' . gmdate('Ymd-His') . '.json';
+    if (!file_put_contents($c, wp_json_encode(['wpseo_titles' => $titres], JSON_UNESCAPED_UNICODE))) { $out['erreur'] = 'sauvegarde impossible'; vl_out($out); }
+    $out['sauvegarde'] = basename($c);
+    $cles = ['noindex-author-wpseo'];
+    foreach (get_object_taxonomies('portfolio') as $tax) $cles[] = 'noindex-tax-' . $tax;
+    foreach ($cles as $k) {
+        if (class_exists('WPSEO_Options')) WPSEO_Options::set($k, true); else { $titres[$k] = true; update_option('wpseo_titles', $titres); }
+    }
+    $out['noindex'] = $cles;
+    $termes = [];
+    foreach (get_object_taxonomies('portfolio') as $tax) foreach (get_terms(['taxonomy' => $tax, 'hide_empty' => false]) as $t) $termes[] = "$tax:{$t->slug} ({$t->count})";
+    $out['termes_portfolio'] = $termes;
+    vl_out($out);
+}
+
 // ---------- Lot 2 : simulation / application / restauration ----------
 function vl_indexable($type, $id, $champs) {
     global $wpdb;
