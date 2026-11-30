@@ -11,6 +11,10 @@ DirectoryIndex index.html index.php
 Redirect 301 /home-lift-electrique-ou-hydraulique-quelles-differences-pour-une-villa/ https://vip-lift.com/home-lift-hydraulique-pied-de-gaine.html
 Redirect 301 /installer-un-home-lift-dans-une-maison-deja-construite-contraintes-et-solutions/ https://vip-lift.com/adapter-maison-30-ans-home-lift.html
 Redirect 301 /quel-est-le-prix-dun-ascenseur-maison-en-algerie-guide-complet-2026/ https://vip-lift.com/prix-home-lift-algerie.html
+# Pages de démonstration du thème WordPress (faux portfolio, fausse équipe, page « coming soon ») :
+# signalées comme supprimées (410) pour que Google les retire de ses résultats
+RedirectMatch 410 ^/(portfolio|team)(/.*)?$
+RedirectMatch 410 ^/coming-soon/?$
 # Pages du site : le navigateur revérifie à chaque visite (pas d'ancienne version en cache)
 <IfModule mod_headers.c>
 <FilesMatch "\.html$">
