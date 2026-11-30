@@ -128,6 +128,42 @@ if ($mode === 'diag2') {
     vl_out($out);
 }
 
+// ---------- Lot 4 : inventaire des services (lecture seule) ----------
+function vl_resume($els, $prof, &$lignes) {
+    foreach ((array) $els as $e) {
+        $s = $e['settings'] ?? [];
+        $txt = [];
+        foreach (['title', 'title_text', 'description_text', 'editor', 'text', 'button_text', 'tab_title'] as $k) if (!empty($s[$k]) && is_string($s[$k])) $txt[] = $k . '=' . mb_substr(trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags($s[$k]))), 0, 140);
+        $liens = [];
+        array_walk_recursive($s, function ($v, $k) use (&$liens) { if ($k === 'url' && is_string($v) && $v !== '' && !preg_match('#\.(jpe?g|png|webp|gif|svg)$#i', $v)) $liens[] = $v; });
+        $type = ($e['elType'] ?? '?') === 'widget' ? ($e['widgetType'] ?? '?') : ($e['elType'] ?? '?');
+        if ($txt || $liens || ($e['elType'] ?? '') !== 'widget') $lignes[] = str_repeat('  ', $prof) . $type . ($txt ? ' | ' . implode(' | ', $txt) : '') . ($liens ? ' -> ' . implode(' , ', array_unique($liens)) : '');
+        if (!empty($e['elements'])) vl_resume($e['elements'], $prof + 1, $lignes);
+    }
+}
+if ($mode === 'diag4') {
+    $l = [];
+    vl_resume(json_decode((string) get_post_meta(6782, '_elementor_data', true), true), 0, $l);
+    $out['nos_services'] = $l;
+    $l = [];
+    vl_resume(json_decode((string) get_post_meta(3764, '_elementor_data', true), true), 0, $l);
+    $out['fiche_ascenseurs'] = $l;
+    $out['fiche_ascenseurs_modele'] = get_page_template_slug(3764) . ' / ' . vl_builder(3764);
+    $menus = [];
+    foreach (wp_get_nav_menus() as $m) foreach ((array) wp_get_nav_menu_items($m->term_id) as $it) $menus[] = $m->name . ' : ' . $it->title . ' -> ' . $it->url;
+    $out['menus'] = $menus;
+    // Qui fait un lien vers les fiches du portfolio ?
+    global $wpdb;
+    $liens = [];
+    foreach (['monte-voitures', 'monte-malades', 'monte-fauteuils', 'escalators', 'ascenseurs', 'monte-charges', 'portfolio'] as $slug) {
+        $ids = $wpdb->get_col($wpdb->prepare("SELECT DISTINCT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON m.post_id=p.ID AND m.meta_key='_elementor_data' WHERE p.post_status='publish' AND p.post_type NOT IN ('revision','portfolio') AND ((p.post_content LIKE %s AND p.post_content LIKE %s) OR (m.meta_value LIKE %s AND m.meta_value LIKE %s))", '%portfolio%', '%' . $slug . '%', '%portfolio%', '%' . $slug . '%'));
+        $liens[$slug] = array_map(function ($i) { return $i . ' ' . get_post_type($i) . ' ' . get_the_title($i); }, $ids);
+    }
+    $out['liens_vers_portfolio'] = $liens;
+    unset($out['pages']);
+    vl_out($out);
+}
+
 // ---------- Lot 3 : archives auteur et taxonomies du portfolio hors de Google ----------
 if ($mode === 'appliquer3' || $mode === 'restaurer3') {
     $racine = dirname(rtrim(ABSPATH, '/'));
