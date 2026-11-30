@@ -84,6 +84,50 @@ function vl_out($o) { echo wp_json_encode($o, JSON_PRETTY_PRINT | JSON_UNESCAPED
 if ($mode === 'diag') vl_out($out);
 unset($out['plugins'], $out['types'], $out['demo']);
 
+// ---------- Lot 2 : inventaire (lecture seule) ----------
+function vl_images($els, &$liste) {
+    foreach ((array) $els as $k => $v) {
+        if (is_array($v)) {
+            if (isset($v['id'], $v['url']) && is_numeric($v['id']) && preg_match('#\.(jpe?g|png|webp|gif|svg)#i', (string) $v['url'])) $liste[(int) $v['id']] = (string) $v['url'];
+            vl_images($v, $liste);
+        }
+    }
+}
+if ($mode === 'diag2') {
+    $seo_titres = (array) get_option('wpseo_titles', []);
+    $out['yoast_noindex'] = ['tag' => $seo_titres['noindex-tax-post_tag'] ?? null, 'category' => $seo_titres['noindex-tax-category'] ?? null, 'portfolio' => $seo_titres['noindex-portfolio'] ?? null, 'titre_article' => $seo_titres['title-post'] ?? null];
+    $posts = [];
+    foreach (get_posts(['post_type' => ['post', 'portfolio'], 'post_status' => 'publish', 'numberposts' => 200]) as $p) {
+        $el = (string) get_post_meta($p->ID, '_elementor_data', true);
+        preg_match_all('#<h1[^>]*>(.*?)</h1>#is', $p->post_content, $m);
+        $posts[] = [
+            'id' => $p->ID, 'type' => $p->post_type, 'titre' => $p->post_title, 'slug' => urldecode($p->post_name),
+            'desc' => (string) get_post_meta($p->ID, '_yoast_wpseo_metadesc', true), 'titre_seo' => (string) get_post_meta($p->ID, '_yoast_wpseo_title', true),
+            'noindex' => (string) get_post_meta($p->ID, '_yoast_wpseo_meta-robots-noindex', true),
+            'editeur' => vl_builder($p->ID), 'h1_contenu' => array_map('wp_strip_all_tags', $m[1]),
+            'h1_elementor' => substr_count($el, '"header_size":"h1"'),
+            'texte' => mb_substr(trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags(strip_shortcodes($p->post_content)))), 0, $p->post_type === 'post' ? 900 : 250),
+        ];
+    }
+    $out['contenus'] = $posts;
+    $termes = [];
+    $tm = (array) get_option('wpseo_taxonomy_meta', []);
+    foreach (['category', 'post_tag'] as $tax) foreach (get_terms(['taxonomy' => $tax, 'hide_empty' => false]) as $t) {
+        $termes[] = ['tax' => $tax, 'id' => $t->term_id, 'nom' => $t->name, 'slug' => $t->slug, 'n' => $t->count, 'parent' => $t->parent, 'desc' => $tm[$tax][$t->term_id]['wpseo_desc'] ?? ''];
+    }
+    $out['termes'] = $termes;
+    // Page Blog : structure Elementor
+    $b = json_decode((string) get_post_meta(1419, '_elementor_data', true), true);
+    $out['blog_structure'] = array_map(function ($e) { return ($e['elType'] ?? '?') . ' / ' . implode(',', array_map(function ($c) { return ($c['elType'] ?? '?') . ':' . implode('+', array_map(function ($w) { return $w['widgetType'] ?? ($w['elType'] ?? '?'); }, $c['elements'] ?? [])); }, $e['elements'] ?? [])); }, (array) $b);
+    // Images de la page Nos services sans texte alternatif
+    $imgs = [];
+    vl_images(json_decode((string) get_post_meta(6782, '_elementor_data', true), true), $imgs);
+    $sans = [];
+    foreach ($imgs as $id => $url) if (trim((string) get_post_meta($id, '_wp_attachment_image_alt', true)) === '') $sans[] = ['id' => $id, 'url' => $url, 'titre' => get_the_title($id)];
+    $out['services_images'] = ['total' => count($imgs), 'sans_alt' => $sans];
+    vl_out($out);
+}
+
 // ---------- Simulation, application et restauration ----------
 $fichier = __DIR__ . '/vl-donnees-' . $CLE . '.json';
 $D = file_exists($fichier) ? json_decode(file_get_contents($fichier), true) : null;
