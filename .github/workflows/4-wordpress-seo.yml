@@ -30,6 +30,7 @@ jobs:
       - name: Envoyer, exécuter, supprimer
         run: |
           set +e
+          if [ "$MODE" = "images" ]; then python3 wordpress/images.py > reponse.json; echo "HTTP=images" > statut.txt; exit 0; fi
           sed "s/__CLE__/$CLE/" wordpress/outil.php > "$NOM"
           php -l "$NOM" || { echo "HTTP=erreur-php" > statut.txt; exit 0; }
           [ -f wordpress/donnees.json ] && cp wordpress/donnees.json vl-donnees.json || echo '{}' > vl-donnees.json
