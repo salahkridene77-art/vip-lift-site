@@ -1,0 +1,54 @@
+name: 4 - WordPress SEO (outil temporaire)
+# Envoie un petit outil PHP protégé par une clé aléatoire, l'exécute une fois, puis le supprime.
+# Le mode (diag = lecture seule, appliquer = corrections) est lu dans wordpress/mode.txt.
+# Le résultat est chiffré avec wordpress/cle-publique.pem puis déposé sur la branche wordpress-seo-resultats.
+on:
+  push:
+    branches: [wordpress-seo]
+    paths: ['wordpress/**', '.github/workflows/4-wordpress-seo.yml']
+permissions:
+  contents: write
+concurrency:
+  group: wordpress-seo
+  cancel-in-progress: false
+jobs:
+  outil:
+    runs-on: ubuntu-latest
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USER: ${{ secrets.FTP_USER }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+      - name: Préparer l'outil
+        run: |
+          echo "CLE=$(openssl rand -hex 24)" >> $GITHUB_ENV
+          echo "NOM=vl-outil-$(openssl rand -hex 8).php" >> $GITHUB_ENV
+          echo "MODE=$(tr -d '[:space:]' < wordpress/mode.txt)" >> $GITHUB_ENV
+      - name: Envoyer, exécuter, supprimer
+        run: |
+          set +e
+          sed "s/__CLE__/$CLE/" wordpress/outil.php > "$NOM"
+          php -l "$NOM" || { echo "HTTP=erreur-php" > statut.txt; exit 0; }
+          [ -f wordpress/donnees.json ] && cp wordpress/donnees.json vl-donnees.json || echo '{}' > vl-donnees.json
+          F="set ftp:ssl-allow true; set ssl:verify-certificate no; set net:max-retries 2; set net:timeout 20; open -u \"$FTP_USER\",\"$FTP_PASSWORD\" \"$FTP_SERVER\""
+          lftp -c "$F; put $NOM -o viplift/$NOM; put vl-donnees.json -o viplift/vl-donnees-$CLE.json"
+          code=$(curl -s -o reponse.json -w "%{http_code}" --max-time 150 "https://vip-lift.com/$NOM?k=$CLE&mode=$MODE")
+          lftp -c "$F; rm -f viplift/$NOM; rm -f viplift/vl-donnees-$CLE.json" || lftp -c "$F; rm -f viplift/$NOM"
+          echo "HTTP=$code" > statut.txt
+          lftp -c "$F; cls -1 viplift/" | grep -c "vl-outil-\|vl-donnees-" >> statut.txt || echo "0 fichier temporaire restant" >> statut.txt
+          echo "::notice title=Outil WordPress::mode $MODE, HTTP $code"
+      - name: Chiffrer et déposer le résultat
+        if: always()
+        run: |
+          touch reponse.json statut.txt
+          cat statut.txt reponse.json > resultat.txt
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:k.txt -in resultat.txt -out resultat.enc
+          openssl pkeyutl -encrypt -pubin -inkey wordpress/cle-publique.pem -in k.txt -out cle.enc
+          mkdir -p /tmp/res && cp resultat.enc cle.enc /tmp/res/
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git checkout --orphan resultats && git rm -rfq . && cp /tmp/res/* . && git add resultat.enc cle.enc
+          git commit -qm "Résultat ($MODE) $(date -u +%FT%TZ)" && git push -f origin resultats:wordpress-seo-resultats
