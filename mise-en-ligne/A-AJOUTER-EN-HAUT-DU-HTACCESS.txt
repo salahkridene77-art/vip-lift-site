@@ -1,4 +1,6 @@
 # BEGIN VIP Lift
+# Pages déclarées en UTF-8 (accents corrects pour Google et les outils SEO)
+AddDefaultCharset UTF-8
 # Adresse unique du site : vip-lift.com (sans www), comme WordPress
 <IfModule mod_rewrite.c>
 RewriteEngine On
@@ -7,6 +9,9 @@ RewriteRule ^(.*)$ https://vip-lift.com/$1 [R=301,L]
 # Anciennes pages WordPress remplacées par les sections de la nouvelle page d'accueil
 RewriteRule ^nos-services/?$ https://vip-lift.com/#offres [R=301,NE,L]
 RewriteRule ^nosrealisations/?$ https://vip-lift.com/#realisations [R=301,NE,L]
+# Liens courts WordPress (/?p=123) : WordPress les redirige vers la vraie page au lieu d'afficher l'accueil en double
+RewriteCond %{QUERY_STRING} (^|&)(p|page_id)=[0-9]+(&|$)
+RewriteRule ^$ /index.php [L]
 </IfModule>
 # La nouvelle page devient l'accueil ; WordPress continue de servir les autres pages
 DirectoryIndex index.html index.php
