@@ -67,8 +67,9 @@ $raw = file_get_contents('php://input', false, null, 0, 20000);
 $d = json_decode($raw, true);
 if (!is_array($d)) reponse(400, ['success' => false, 'error' => 'Requête invalide']);
 
-// champ piège : un robot le remplit, on répond OK sans rien envoyer
-if (!empty($d['site_web'])) reponse(200, ['success' => true]);
+// Champ piège : le remplissage automatique de certains navigateurs le remplit aussi chez de vrais
+// visiteurs. On ne jette donc plus le message : il est gardé et l'e-mail le signale.
+$suspect = !empty($d['site_web']);
 
 function ligne($s, $max) {           // une seule ligne : pas de retour à la ligne (anti-injection d'en-têtes)
     $s = trim(preg_replace('/[\r\n\t\x00-\x1F\x7F]+/u', ' ', strip_tags((string)$s)));
@@ -98,11 +99,30 @@ if (count($parts) === 2) {
 }
 if (!$ok) reponse(422, ['success' => false, 'errors' => ['captcha' => 'Réponse incorrecte, réessayez.']]);
 
-limite('envoi', 3);
-if ($cfg['smtp_pass'] === '') reponse(503, ['success' => false, 'error' => "L'envoi n'est pas encore configuré."]);
+/* ---------- Limite : au-delà, le message est quand même gardé (fichier), sans e-mail au-delà de 20 ---------- */
+$ipF = sys_get_temp_dir() . '/viplift_contact_' . md5(($_SERVER['REMOTE_ADDR'] ?? 'inconnue') . '|envoi');
+$tL = is_file($ipF) ? array_filter(array_map('intval', explode(',', (string)file_get_contents($ipF))), fn($x) => $x > time() - 3600) : [];
+$tL[] = time(); @file_put_contents($ipF, implode(',', $tL), LOCK_EX);
+$avecEmail = count($tL) <= 20;
+
+/* ---------- Copie du message : fichier hors du dossier www (jamais perdu) ---------- */
+$cfgDir = dirname(__DIR__);
+foreach ([dirname(__DIR__) . '/vip-lift-config.php', dirname(__DIR__, 2) . '/vip-lift-config.php'] as $f) { if (is_file($f)) { $cfgDir = dirname($f); break; } }
+$garde = false;
+$csv = $cfgDir . '/vip-lift-messages-contact.csv';
+$neuf = !is_file($csv);
+if ($fh = @fopen($csv, 'a')) {
+    if ($neuf) fputcsv($fh, ['date', 'nom', 'email', 'telephone', 'message', 'remarque']);
+    $garde = fputcsv($fh, [date('Y-m-d H:i'), $nom, $email, $tel, $msg, $suspect ? 'champ piège rempli' : '']) !== false;
+    fclose($fh); @chmod($csv, 0600);
+}
+if ($cfg['smtp_pass'] === '' || !$avecEmail) {
+    if ($garde) reponse(200, ['success' => true]);
+    reponse(503, ['success' => false, 'error' => "Le message n'a pas pu partir. Appelez-nous ou écrivez-nous sur WhatsApp."]);
+}
 
 /* ---------- Message ---------- */
-$sujet = '[Contact] ' . $nom;
+$sujet = '[Contact] ' . $nom . ($suspect ? ' (champ piège rempli : remplissage automatique ou robot)' : '');
 $corps = "Nouveau message depuis le site vip-lift.com\n\n"
        . "Nom : $nom\nE-mail : $email\nTéléphone : " . ($tel !== '' ? $tel : '—') . "\n\n"
        . "Message :\n$msg\n\n— Pour répondre, utilisez simplement « Répondre » : la réponse part vers le visiteur.\n";
@@ -151,5 +171,6 @@ try {
     reponse(200, ['success' => true]);
 } catch (Exception $e) {
     error_log('VIP Lift contact : ' . $e->getMessage());
+    if ($garde) reponse(200, ['success' => true]);   // gardé dans le fichier sur le serveur
     reponse(502, ['success' => false, 'error' => "Le message n'a pas pu partir. Appelez-nous ou écrivez-nous sur WhatsApp."]);
 }

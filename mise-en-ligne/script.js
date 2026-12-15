@@ -145,14 +145,35 @@ async function submit(){
   const body={requestType:S.choix,client,project:{levels:S.niv,emplacement:S.emp,produit:S.produit,wilaya:S.pc==='DZ'?S.wil:(S.wil?S.wil+' ('+paysNom()+')':paysNom())},honeypot:S.hp||'',source:src};
   if(S.choix==='VISITE_SITE')body.visite={modePaiement:S.pay};
   if(SEND_CONFIG)body.configuration=finTxt()+' — simulateur vip-lift.com';
-  try{const r=await fetch(EP('submit-lead'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
-    if(!r.ok||!j.success){S.err=r.status===429?'Vous avez déjà envoyé plusieurs demandes. Pour aller plus vite, appelez-nous ou écrivez-nous sur WhatsApp :':'Une erreur est survenue. Merci de réessayer.';S.sending=false;return render()}
+  const res=await envoyerDemande(body);
+  if(!res.ok){
+    if(ONSITE)garderDemande(body);
+    S.err=ONSITE?'La connexion a échoué. Votre demande est gardée sur cet appareil et sera renvoyée automatiquement à votre prochaine visite. Pour aller plus vite, envoyez-la aussi par WhatsApp :':'Aperçu : l\'envoi au CRM fonctionnera une fois la page en ligne sur vip-lift.com. Vous pouvez tester l\'envoi par WhatsApp :';
+    S.sending=false;return render()}
+  {
     try{window.fbq&&window.fbq('track','Lead')}catch(e){}
     S.doneMsg=S.choix==='DEVIS'?'Votre demande de devis a été transmise à notre équipe commerciale. Vous serez recontacté sous 24h.':S.choix==='SHOWROOM'?'Un commercial va vous contacter pour organiser votre venue au showroom.':`Votre visite technique (${S.wil}, ${S.est?da(S.est.visitePrice):'—'}, ${S.pay==='AVANCE'?'paiement à l\'avance':'paiement sur place'}) a été enregistrée.`;
     try{(window.dataLayer=window.dataLayer||[]).push({event:'generate_lead',lead_type:S.choix,produit:S.produit,niveaux:S.niv,localisation:S.pc==='DZ'?S.wil:paysNom()});window.gtag&&window.gtag('event','generate_lead',{lead_type:S.choix});history.replaceState(null,'','#merci')}catch(e){}
     S.sending=false;step=ST.indexOf('done');render();lockWiz();
-  }catch(e){S.err=ONSITE?'Impossible d\'envoyer votre demande pour le moment. Vérifiez votre connexion ou envoyez-la par WhatsApp :':'Aperçu : l\'envoi au CRM fonctionnera une fois la page en ligne sur vip-lift.com. Vous pouvez tester l\'envoi par WhatsApp :';S.sending=false;render()}
+  }
 }
+/* Envoi d'une demande : 3 essais ; keepalive pour que l'envoi aboutisse même si la page est fermée */
+async function envoyerDemande(body){
+  for(let essai=0;essai<3;essai++){
+    if(essai)await new Promise(r=>setTimeout(r,1500*essai));
+    try{const r=await fetch(EP('submit-lead'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:true});
+      const j=await r.json().catch(()=>null);
+      if(r.ok&&j&&j.success)return{ok:true,j}}catch(e){}
+  }
+  return{ok:false};
+}
+/* Demande qui n'a pas pu partir : gardée sur l'appareil et renvoyée à la visite suivante */
+const ATT='vl_demandes_en_attente';
+function garderDemande(body){try{const l=JSON.parse(localStorage.getItem(ATT)||'[]');l.push({t:Date.now(),body});localStorage.setItem(ATT,JSON.stringify(l.slice(-5)))}catch(e){}}
+async function renvoyerDemandes(){if(!ONSITE)return;let l;try{l=JSON.parse(localStorage.getItem(ATT)||'[]')}catch(e){return}if(!l.length)return;
+  const reste=[];for(const d of l){const r=await envoyerDemande(d.body);if(!r.ok&&Date.now()-d.t<30*864e5)reste.push(d)}
+  try{reste.length?localStorage.setItem(ATT,JSON.stringify(reste)):localStorage.removeItem(ATT)}catch(e){}}
+setTimeout(renvoyerDemandes,2500);
 /* aperçu : coupe de maison */
 function draw(){
   const sv=document.getElementById('pv'),N=S.niv||3,ext=S.emp==='EXTERIEUR',prod=S.produit||'HOME_LIFT_HYDRAULIQUE',hl=prod!=='ASCENSEUR_STANDARD';

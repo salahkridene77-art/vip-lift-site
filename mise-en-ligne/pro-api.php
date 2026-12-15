@@ -38,15 +38,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') reponse(405, ['success' => fa
 $d = json_decode(file_get_contents('php://input', false, null, 0, 20000), true);
 if (!is_array($d)) reponse(400, ['success' => false, 'error' => 'Requête invalide']);
 
-// Robots : champ piège rempli, ou formulaire envoyé en moins de 3 secondes
-if (!empty($d['site_web']) || (isset($d['t']) && (int)$d['t'] < 3000)) reponse(200, ['success' => true, 'crm' => false]);
+// Champ piège rempli ou formulaire très rapide : souvent un robot, mais aussi le remplissage automatique
+// du navigateur chez un vrai visiteur. On ne jette rien : l'inscription est gardée et l'e-mail le signale.
+$suspect = !empty($d['site_web']) || (isset($d['t']) && (int)$d['t'] < 3000);
 
 /* ---------- Limite : 3 inscriptions par adresse IP et par heure ---------- */
 $ip = $_SERVER['REMOTE_ADDR'] ?? 'inconnue';
 $lf = sys_get_temp_dir() . '/viplift_pro_' . md5($ip);
 $now = time(); $t = [];
 if (is_file($lf)) $t = array_filter(array_map('intval', explode(',', (string)file_get_contents($lf))), fn($x) => $x > $now - 3600);
-if (count($t) >= 3) reponse(429, ['success' => false, 'error' => 'Trop de demandes. Réessayez plus tard ou appelez-nous.']);
+$auDela = count($t) >= 3;   // au-delà : pas d'envoi au CRM, mais inscription gardée (fichier + e-mail)
 
 /* ---------- Champs ---------- */
 function ligne($s, $max) { $s = trim(preg_replace('/[\r\n\t\x00-\x1F\x7F]+/u', ' ', (string)$s)); return mb_substr($s, 0, $max); }
@@ -83,12 +84,14 @@ $payload = json_encode([
 ], JSON_UNESCAPED_UNICODE);
 $h = ['Content-Type: application/json', 'Accept: application/json', 'X-Forwarded-For: ' . $ip];
 if ($cfg['relay_secret'] !== '') $h[] = 'X-VipLift-Relay: ' . preg_replace('/[\r\n]/', '', (string)$cfg['relay_secret']);
+if (!$auDela) {
 $ch = curl_init('https://demande.vip-lift.com/api/submit-subscriber');
 curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_HTTPHEADER => $h,
     CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8]);
 $res = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
 $j = json_decode((string)$res, true);
 if ($code >= 200 && $code < 300 && !empty($j['success'])) $crm = true;
+}
 
 /* ---------- 2. Sauvegarde : fichier hors www + e-mail ---------- */
 $profilTxt = $PROFILS[$c['profil']];
@@ -96,7 +99,7 @@ $csv = $cfgDir . '/vip-lift-inscrits-pro.csv';
 $neuf = !is_file($csv);
 if ($fh = @fopen($csv, 'a')) {
     if ($neuf) fputcsv($fh, ['date', 'nom', 'prenom', 'societe', 'profil', 'ville', 'telephone', 'email', 'page', 'crm']);
-    fputcsv($fh, [date('Y-m-d H:i'), $c['nom'], $c['prenom'], $c['societe'], $profilTxt, $c['ville'], $c['telephone'], $c['email'], $page, $crm ? 'oui' : 'non']);
+    fputcsv($fh, [date('Y-m-d H:i'), $c['nom'], $c['prenom'], $c['societe'], $profilTxt, $c['ville'], $c['telephone'], $c['email'], $page, ($crm ? 'oui' : 'non') . ($suspect ? ' (champ piège rempli)' : '') . ($auDela ? ' (limite atteinte)' : '')]);
     fclose($fh); @chmod($csv, 0600);
 }
 
@@ -124,13 +127,13 @@ function smtp_envoi($cfg, $replyTo, $replyName, $sujet, $corps) {
     fwrite($s, implode("\r\n", $hd) . "\r\n\r\n" . chunk_split(base64_encode($corps), 76, "\r\n") . ".\r\n");
     $cmd(null, 250); fwrite($s, "QUIT\r\n"); fclose($s);
 }
-if ($cfg['smtp_pass'] !== '') {
+if ($cfg['smtp_pass'] !== '' && count($t) < 20) {
     $nomComplet = trim($c['prenom'] . ' ' . $c['nom']);
     $corps = "Nouvelle inscription à la lettre pro depuis vip-lift.com\n\n"
            . "Nom : $nomComplet\nSociété / cabinet : " . ($c['societe'] ?: '—') . "\nProfil : $profilTxt\n"
            . "Ville : " . ($c['ville'] ?: '—') . "\nTéléphone : " . ($c['telephone'] ?: '—') . "\nE-mail : {$c['email']}\n"
            . "Page : " . ($page ?: '—') . "\n\nCréé dans le CRM : " . ($crm ? 'oui' : "non — à saisir dans le CRM") . "\n";
-    try { smtp_envoi($cfg, $c['email'], $nomComplet, '[Lettre pro] ' . $nomComplet . ' — ' . $profilTxt, $corps); }
+    try { smtp_envoi($cfg, $c['email'], $nomComplet, '[Lettre pro] ' . ($crm ? '' : '⚠ À SAISIR — ') . $nomComplet . ' — ' . $profilTxt . ($suspect ? ' (champ piège rempli)' : ''), $corps); }
     catch (Exception $e) { error_log('VIP Lift lettre pro : ' . $e->getMessage()); }
 }
 

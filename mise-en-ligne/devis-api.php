@@ -4,6 +4,9 @@
 // la demande à demande.vip-lift.com côté serveur : aucun réglage n'est nécessaire sur demande.vip-lift.com.
 
 header('Content-Type: application/json; charset=utf-8');
+// La demande est traitée jusqu'au bout même si le visiteur ferme la page.
+ignore_user_abort(true);
+@set_time_limit(120);
 
 $routes = ['estimate', 'submit-lead', 'submit-plan'];
 $route  = $_GET['r'] ?? '';
