@@ -94,14 +94,14 @@ if ($route === 'submit-plan') {
     }
     $headers[] = 'Content-Type: application/json';
 
-    // Champ piège (honeypot) : invisible pour un visiteur, rempli par les robots.
-    // On répond « OK » au robot sans rien transmettre au CRM.
     if ($route === 'submit-lead') {
         $donnees = json_decode($payload, true);
-        if (!empty($donnees['honeypot'])) {
-            sauvegarder_demande($cfg, $cfgDir, $donnees, 'robot probable (champ piège rempli)', '', false);
-            echo json_encode(['success' => true, 'leadId' => 'ok']);
-            exit;
+        // Champ piège rempli : le remplissage automatique de certains navigateurs le fait aussi chez de vrais
+        // clients. On ne jette donc plus la demande : elle part au CRM (champ vidé) et l'e-mail le signale.
+        if (is_array($donnees) && !empty($donnees['honeypot'])) {
+            $suspect = true;
+            $donnees['honeypot'] = '';
+            $payload = json_encode($donnees, JSON_UNESCAPED_UNICODE);
         }
     }
 }
@@ -162,6 +162,7 @@ if ($route === 'submit-lead') {
     $etat = $crmOk ? 'créée dans le CRM'
           : ($leadId === 'ignored' ? 'IGNORÉE par le CRM — à saisir à la main'
           : 'NON enregistrée dans le CRM (réponse ' . ($status ?: 'aucune') . ') — à saisir à la main');
+    if (!empty($suspect)) $etat .= ' — champ piège rempli (remplissage automatique du navigateur ou robot)';
     $garde = sauvegarder_demande($cfg, $cfgDir, $donnees, $etat, $leadId, true);
     // Le CRM n'a pas pris la demande mais elle est gardée (fichier + e-mail) : le visiteur voit la confirmation.
     if (!$crmOk && $garde) {
