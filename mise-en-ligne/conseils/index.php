@@ -138,6 +138,8 @@ function vl_render(int $status, string $canonical, string $title, string $desc, 
         . '<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">'
         . '<link rel="stylesheet" href="' . $ROOT . 'style.css?v=36">' . $head
         . '<style>.cs-meta{color:var(--mut);font-size:13px;margin-top:10px}.posts .post p{color:var(--mut);font-size:14px;margin-top:6px;line-height:1.5}.cs-empty{color:var(--mut);margin-top:24px}</style>'
+        . '<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18638497068"></script>'
+        . "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','AW-18638497068');</script>"
         . "</head>\n<body class=\"art-page\">\n" . $header . "\n<main>\n" . $main . "\n</main>\n" . $footer
         . "\n<script src=\"" . $ROOT . "liens.js?v=8\" defer></script>\n</body>\n</html>";
 }
