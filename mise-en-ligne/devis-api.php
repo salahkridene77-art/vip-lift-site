@@ -157,6 +157,29 @@ if ($cache) {
     }
 }
 
+// Le CRM n'accepte pas encore plus de 10 niveaux : on lui envoie la demande avec 10 niveaux,
+// et l'e-mail (et le fichier) gardent le vrai nombre de niveaux demandé par le client.
+$niveauxReels = 0;
+if ($route === 'submit-lead' && $status == 400) {
+    $dd = json_decode($payload, true);
+    $nv = is_array($dd) ? (int)($dd['project']['levels'] ?? 0) : 0;
+    if ($nv > 10) {
+        $niveauxReels = $nv;
+        $dd['project']['levels'] = 10;
+        $ch = curl_init('https://demande.vip-lift.com/api/submit-lead');
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => json_encode($dd, JSON_UNESCAPED_UNICODE),
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 40,
+            CURLOPT_CONNECTTIMEOUT => 10,
+        ]);
+        $r2 = curl_exec($ch); $s2 = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+        if ($r2 !== false && $s2) { $response = $r2; $status = $s2; }
+    }
+}
+
 if ($route === 'submit-lead') {
     $donnees = json_decode($payload, true);
     $rep = json_decode((string)$response, true);
@@ -166,6 +189,7 @@ if ($route === 'submit-lead') {
           : ($leadId === 'ignored' ? 'IGNORÉE par le CRM — à saisir à la main'
           : 'NON enregistrée dans le CRM (réponse ' . ($status ?: 'aucune') . ') — à saisir à la main');
     if (!empty($suspect)) $etat .= ' — champ piège rempli (remplissage automatique du navigateur ou robot)';
+    if ($niveauxReels) $etat = '⚠ ' . $niveauxReels . ' NIVEAUX demandés (le CRM affiche 10, sa limite actuelle) — ' . $etat;
     $garde = sauvegarder_demande($cfg, $cfgDir, $donnees, $etat, $leadId, true);
     // Le CRM n'a pas pris la demande mais elle est gardée (fichier + e-mail) : le visiteur voit la confirmation.
     if (!$crmOk && $garde) {
@@ -214,8 +238,8 @@ function sauvegarder_demande($cfg, $cfgDir, $d, $etat, $leadId, $avecEmail) {
         $corps = "Nouvelle demande depuis le simulateur de vip-lift.com\n\n";
         foreach ($v as $k => $x) if ($x !== '') $corps .= "$k : $x\n";
         $corps .= "\nCRM : $etat" . ($leadId !== '' && $leadId !== 'ignored' && $leadId !== 'sauvegarde' ? " (réf. $leadId)" : '') . "\n";
-        $alerte = strpos($etat, 'créée') === 0 ? '' : '⚠ À SAISIR — ';
-        $sujet = '[Demande site] ' . $alerte . ($nom ?: 'Sans nom') . ' — ' . $type . ($v['Wilaya / pays'] ? ', ' . $v['Wilaya / pays'] : '');
+        $alerte = strpos($etat, 'créée dans le CRM') !== false ? '' : '⚠ À SAISIR — ';
+        $sujet = '[Demande site] ' . $alerte . ($nom ?: 'Sans nom') . ' — ' . $type . ((int)$v['Niveaux'] > 10 ? ' — ' . (int)$v['Niveaux'] . ' niveaux' : '') . ($v['Wilaya / pays'] ? ', ' . $v['Wilaya / pays'] : '');
         $mail = filter_var($v['E-mail'], FILTER_VALIDATE_EMAIL) ? $v['E-mail'] : $cfg['from'];
         try { smtp_envoi($cfg, $mail, $nom ?: 'Visiteur', $sujet, $corps); $ok = true; }
         catch (Exception $e) { error_log('VIP Lift demande devis : ' . $e->getMessage()); }
