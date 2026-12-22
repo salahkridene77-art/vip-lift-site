@@ -20,6 +20,7 @@ RewriteRule ^$ /index.php [L]
 </IfModule>
 # La nouvelle page devient l'accueil ; WordPress continue de servir les autres pages
 DirectoryIndex index.html index.php
+RedirectMatch 301 ^/devis/$ https://vip-lift.com/devis
 # Les 2 anciens articles renvoient vers les nouveaux
 Redirect 301 /home-lift-electrique-ou-hydraulique-quelles-differences-pour-une-villa/ https://vip-lift.com/home-lift-hydraulique-pied-de-gaine.html
 Redirect 301 /installer-un-home-lift-dans-une-maison-deja-construite-contraintes-et-solutions/ https://vip-lift.com/adapter-maison-30-ans-home-lift.html
