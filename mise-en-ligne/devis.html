@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demande de devis — Ascenseur de maison | VIP Lift Technologie</title>
+<meta name="description" content="Configurez votre Home Lift ou votre ascenseur, voyez un budget approximatif et recevez votre devis VIP Lift. Toute l'Algérie.">
+<link rel="canonical" href="https://vip-lift.com/devis">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta property="og:title" content="Votre demande de devis — VIP Lift Technologie">
+<meta property="og:description" content="Configurez votre ascenseur de maison et recevez votre devis.">
+<meta property="og:image" content="https://vip-lift.com/img/hero.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=38">
+<style>
+  /* Page « devis » : le formulaire tout de suite, sans le reste du site */
+  body.dv{padding-top:0}
+  .dv-top{max-width:1240px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:14px}
+  .dv-top .logo img{height:38px;width:auto;display:block}
+  .dv-top .tel{margin-left:auto;font-weight:600;text-decoration:none;color:inherit;white-space:nowrap}
+  .dv-top .site{font-size:14px;text-decoration:none;color:inherit;opacity:.7;white-space:nowrap}
+  .dv #simulateur{margin-top:0;padding-top:24px}
+  .dv-t{font-size:clamp(26px,4vw,40px);margin:0}
+  .dv-pied{text-align:center;font-size:13px;opacity:.65;padding:18px 20px 30px}
+  /* Téléphone et tablette : le formulaire d'abord, l'aperçu dessous */
+  @media(max-width:1100px){.dv .sim .wiz{order:-1;min-width:0}.dv .sim .view{order:1}}
+  @media(max-width:600px){.dv-top{padding:10px 8px}.dv-top .logo img{height:30px}.dv-top .tel{display:inline;font-size:14px}.dv .center{margin-bottom:6px}}
+  @media(max-width:700px){.dv-top .site{display:none}.dv #simulateur{padding-top:10px}.dv .center .lead{display:none}.dv-t{font-size:24px}}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18638497068"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'AW-18638497068');
+</script>
+</head>
+<body class="dv">
+<div class="dv-top">
+  <a class="logo" href="./" aria-label="VIP Lift Technologie – accueil"><img src="img/logo-h.png" alt="VIP Lift Technologie" width="1024" height="334"></a>
+  <a class="site" href="./">Découvrir le site</a>
+  <a class="tel" href="tel:+213541850090">+213 541 85 00 90</a>
+</div>
+<main>
+<section class="panel" id="simulateur" data-floor="Simulateur">
+  <div class="center"><h1 class="dv-t">Votre demande de devis</h1><p class="lead">Quelques clics : votre ascenseur prend forme, vous voyez un budget approximatif, notre équipe vous rappelle.</p></div>
+  <div class="sim">
+    <div class="wiz">
+      <div class="stepper" id="stepper"></div>
+      <div id="wbody"></div>
+    </div>
+    <aside class="view" aria-label="Aperçu de votre configuration">
+      <svg id="pv" viewBox="0 0 420 380" role="img" aria-label="Coupe de la maison avec l'ascenseur configuré"></svg>
+      <div class="lab" id="plab"></div>
+    </aside>
+  </div>
+</section>
+</main>
+<p class="dv-pied">VIP Lift Technologie · Showroom d'Alger, Bordj El Kiffan · <a href="./">vip-lift.com</a></p>
+<script src="script.js?v=29"></script>
+</body>
+</html>

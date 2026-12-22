@@ -10,7 +10,10 @@ RewriteRule ^(.*)$ https://vip-lift.com/$1 [R=301,L]
 RewriteRule ^nos-services/?$ https://vip-lift.com/#offres [R=301,NE,L]
 RewriteRule ^nosrealisations/?$ https://vip-lift.com/#realisations [R=301,NE,L]
 # Un seul formulaire : l'ancienne page « Demande de devis » mène au simulateur du site
-RewriteRule ^demande-de-devis/?$ https://vip-lift.com/#simulateur [R=301,NE,L]
+RewriteRule ^demande-de-devis/?$ https://vip-lift.com/devis [R=301,L]
+# Page « devis » : le simulateur seul, tout de suite (vip-lift.com/devis)
+RewriteRule ^devis/$ https://vip-lift.com/devis [R=301,L]
+RewriteRule ^devis$ devis.html [L]
 # Liens courts WordPress (/?p=123) : WordPress les redirige vers la vraie page au lieu d'afficher l'accueil en double
 RewriteCond %{QUERY_STRING} (^|&)(p|page_id)=[0-9]+(&|$)
 RewriteRule ^$ /index.php [L]
