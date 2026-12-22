@@ -41,7 +41,7 @@ if (is_file($fichier)) {
     );
 }
 $auDela = count($appels) >= $limites[$route];
-if ($auDela && $route !== 'submit-lead') {
+if ($auDela && $route !== 'submit-lead' && $route !== 'estimate') {
     http_response_code(429);
     echo json_encode(['success' => false, 'error' => 'Trop de demandes, réessayez plus tard ou appelez-nous.']);
     exit;
@@ -131,6 +131,8 @@ if ($route === 'estimate') {
         echo file_get_contents($cache);
         exit;
     }
+    // Trop d'estimations depuis cette adresse : pas d'appel au CRM, mais un budget quand même.
+    if ($auDela) estimation_secours($d, $cache);
 }
 
 $ch = curl_init('https://demande.vip-lift.com/api/' . $route);
@@ -140,7 +142,7 @@ curl_setopt_array($ch, [
     CURLOPT_HTTPHEADER     => $headers,
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_CONNECTTIMEOUT => 10,
-    CURLOPT_TIMEOUT        => 40,
+    CURLOPT_TIMEOUT        => $route === 'estimate' ? 15 : 40,
 ]);
 $response = curl_exec($ch);
 $status   = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -154,6 +156,9 @@ if ($cache) {
         // Le serveur de devis refuse ou ne répond pas : on sert le dernier calcul connu.
         echo file_get_contents($cache);
         exit;
+    } else {
+        // Ni réponse du CRM ni calcul connu : budget calculé avec les tarifs de secours.
+        estimation_secours($d, null);
     }
 }
 
@@ -270,4 +275,26 @@ function smtp_envoi($cfg, $replyTo, $replyName, $sujet, $corps) {
            'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64'];
     fwrite($s, implode("\r\n", $hd) . "\r\n\r\n" . chunk_split(base64_encode($corps), 76, "\r\n") . ".\r\n");
     $cmd(null, 250); fwrite($s, "QUIT\r\n"); fclose($s);
+}
+
+/* ---------- Budget de secours : tarifs relevés sur le CRM (tarifs-repli.php) ---------- */
+function estimation_secours($d, $cache) {
+    $d = is_array($d) ? $d : [];
+    if ($cache && is_file($cache)) { echo file_get_contents($cache); exit; }
+    $T = @include __DIR__ . '/tarifs-repli.php';
+    $p = (string)($d['produit'] ?? ''); $n = (int)($d['levels'] ?? 0);
+    if (!is_array($T) || !isset($T['base'][$p][$n])) {
+        http_response_code(503);
+        echo json_encode(['success' => false, 'error' => 'Estimation indisponible pour le moment.']);
+        exit;
+    }
+    $w = mb_strtolower(trim((string)($d['wilaya'] ?? '')), 'UTF-8');
+    if (isset($T['wilaya'][$w])) { $a = $T['wilaya'][$w]; }
+    else {                                   // wilaya pas encore relevée : valeurs médianes
+        $v = array_values($T['wilaya']); sort($v);
+        $a = $v[intdiv(count($v), 2)];
+    }
+    echo json_encode(['success' => true, 'budgetEstime' => $T['base'][$p][$n] + $a[0],
+                      'deliveryFee' => $a[1], 'visitePrice' => $a[2], 'secours' => true]);
+    exit;
 }
