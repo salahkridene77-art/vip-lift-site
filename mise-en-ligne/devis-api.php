@@ -5,7 +5,7 @@
 
 header('Content-Type: application/json; charset=utf-8');
 // Passer à true quand /api/submit-lead du CRM accepte project.structure, project.habillage et project.finitionCabine.
-const CRM_ACCEPTE_FINITIONS = false;
+const CRM_ACCEPTE_FINITIONS = true;
 // La demande est traitée jusqu'au bout même si le visiteur ferme la page.
 ignore_user_abort(true);
 @set_time_limit(120);
