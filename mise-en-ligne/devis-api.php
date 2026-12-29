@@ -4,6 +4,8 @@
 // la demande à demande.vip-lift.com côté serveur : aucun réglage n'est nécessaire sur demande.vip-lift.com.
 
 header('Content-Type: application/json; charset=utf-8');
+// Passer à true quand /api/submit-lead du CRM accepte project.structure, project.habillage et project.finitionCabine.
+const CRM_ACCEPTE_FINITIONS = false;
 // La demande est traitée jusqu'au bout même si le visiteur ferme la page.
 ignore_user_abort(true);
 @set_time_limit(120);
@@ -106,6 +108,19 @@ if ($route === 'submit-plan') {
             $donnees['honeypot'] = '';
             $payload = json_encode($donnees, JSON_UNESCAPED_UNICODE);
         }
+        // Finitions choisies dans le simulateur (structure, habillage, cabine) : toujours gardées
+        // pour l'e-mail et le fichier ; transmises au CRM seulement quand il sait les recevoir.
+        if (is_array($donnees)) {
+            $original = $donnees;
+            $f = is_array($donnees['finitions'] ?? null) ? $donnees['finitions'] : [];
+            unset($donnees['finitions'], $donnees['configuration']);
+            if (CRM_ACCEPTE_FINITIONS && is_array($donnees['project'] ?? null)) {
+                foreach (['structure', 'habillage', 'finitionCabine'] as $k) {
+                    if (!empty($f[$k])) $donnees['project'][$k] = ligne_txt($f[$k], 40);
+                }
+            }
+            $payload = json_encode($donnees, JSON_UNESCAPED_UNICODE);
+        }
     }
 }
 
@@ -113,7 +128,7 @@ if ($route === 'submit-plan') {
 // et tous les visiteurs passent par ce relais (donc par la même adresse). On garde chaque
 // résultat quelques heures pour ne pas épuiser cette limite.
 if ($route === 'submit-lead' && $auDela) {
-    $donnees = json_decode($payload, true);
+    $donnees = $original ?? json_decode($payload, true);
     sauvegarder_demande($cfg, $cfgDir, $donnees, 'non envoyée au CRM (trop de demandes depuis cette adresse)', '', count($appels) < 20);
     echo json_encode(['success' => true, 'leadId' => 'sauvegarde']);
     exit;
@@ -186,7 +201,7 @@ if ($route === 'submit-lead' && $status == 400) {
 }
 
 if ($route === 'submit-lead') {
-    $donnees = json_decode($payload, true);
+    $donnees = $original ?? json_decode($payload, true);
     $rep = json_decode((string)$response, true);
     $leadId = is_array($rep) ? (string)($rep['leadId'] ?? '') : '';
     $crmOk = $status >= 200 && $status < 300 && !empty($rep['success']) && $leadId !== '' && $leadId !== 'ignored';

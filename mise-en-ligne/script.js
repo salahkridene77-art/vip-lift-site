@@ -4,7 +4,6 @@ for(const O of [window.IntersectionObserver,window.ResizeObserver])if(O){const o
 /* ---------- Réglages de liaison avec demande.vip-lift.com ---------- */
 const ONSITE=/(^|\.)vip-lift\.com$/.test(location.hostname);
 const EP=n=>ONSITE?'devis-api.php?r='+n:'https://demande.vip-lift.com/api/'+n;
-const SEND_CONFIG=false; // passer à true quand /api/submit-lead accepte le champ "configuration"
 const WA='213541850090';
 
 /* ---------- Solutions (accordéon) ---------- */
@@ -150,7 +149,9 @@ async function submit(){
   const client={nom:S.c.nom.trim(),prenom:S.c.prenom.trim(),ville:villeFull()||null,telephone:S.c.telephone.trim(),email:S.c.email.trim()};
   const body={requestType:S.choix,client,project:{levels:S.niv,emplacement:S.emp,produit:S.produit,wilaya:S.pc==='DZ'?S.wil:(S.wil?S.wil+' ('+paysNom()+')':paysNom())},honeypot:S.hp||'',source:src};
   if(S.choix==='VISITE_SITE')body.visite={modePaiement:S.pay};
-  if(SEND_CONFIG)body.configuration=finTxt()+' — simulateur vip-lift.com';
+  const CODE=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/ /g,'_');
+  body.finitions=isHL()?{structure:CODE(S.struc),habillage:CODE(S.vit)}:{finitionCabine:CODE(S.cab)};
+  body.configuration=finTxt();
   const res=await envoyerDemande(body);
   if(!res.ok){
     if(ONSITE)garderDemande(body);
