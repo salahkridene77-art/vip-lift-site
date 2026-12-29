@@ -228,6 +228,7 @@ function sauvegarder_demande($cfg, $cfgDir, $d, $etat, $leadId, $avecEmail) {
         'Ville' => ligne_txt($c['ville'] ?? ''), 'Wilaya / pays' => ligne_txt($p['wilaya'] ?? ''),
         'Produit' => ligne_txt($p['produit'] ?? ''), 'Emplacement' => ligne_txt($p['emplacement'] ?? ''), 'Niveaux' => ligne_txt($p['levels'] ?? ''),
         'Finitions' => ligne_txt($d['configuration'] ?? '', 300),
+        'Prix visite' => ($d['requestType'] ?? '') === 'VISITE_SITE' ? prix_visite($p['wilaya'] ?? '') : '',
         'Paiement visite' => ligne_txt(is_array($d['visite'] ?? null) ? ($d['visite']['modePaiement'] ?? '') : ''),
         'Source' => ligne_txt($d['source'] ?? ''),
     ];
@@ -297,4 +298,10 @@ function estimation_secours($d, $cache) {
     echo json_encode(['success' => true, 'budgetEstime' => $T['base'][$p][$n] + $a[0],
                       'deliveryFee' => $a[1], 'visitePrice' => $a[2], 'secours' => true]);
     exit;
+}
+
+function prix_visite($w) {
+    $T = @include __DIR__ . '/tarifs-repli.php';
+    $k = mb_strtolower(trim((string)$w), 'UTF-8');
+    return (is_array($T) && isset($T['wilaya'][$k][2])) ? number_format($T['wilaya'][$k][2], 0, ',', ' ') . ' DA (déplacement compris)' : '';
 }
